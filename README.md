@@ -42,8 +42,9 @@ Backend          Node.js · Express 5 · Mongoose
 Database         MongoDB Atlas
 AI               Google Gemini (gemini-3.5-flash)
 Auth             JWT · Google OAuth 2.0
-Logging          Winston · Morgan
-Monitoring       Sentry (optional)
+Logging          Winston (structured + file logs, request IDs)
+Monitoring       Sentry (optional) · /api/metrics · /api/health
+Rate Limiting    express-rate-limit (per IP / per user)
 Testing          Vitest · Supertest
 CI/CD            GitHub Actions
 ```
@@ -88,7 +89,18 @@ JWT_SECRET=<64-char-random-string>
 JWT_EXPIRES_IN=7d
 GOOGLE_CLIENT_ID=<your-google-client-id>
 GEMINI_API_KEY=<your-gemini-api-key>
+
+# Observability & rate limiting (all optional — see .env.example)
+LOG_LEVEL=info
+TRUST_PROXY=1
+SENTRY_DSN=
+METRICS_TOKEN=
+RATE_LIMIT_MAX=100
+AI_RATE_LIMIT_MAX=10
+AUTH_RATE_LIMIT_MAX=20
 ```
+
+> On Render set `TRUST_PROXY=1` so rate limiting sees real client IPs. See [.env.example](.env.example) for the full list of logging, monitoring, and rate-limit settings.
 
 **Client** — `client/.env`
 
@@ -126,6 +138,50 @@ cd client && npm test
 
 ---
 
+## Logging, Monitoring & Rate Limiting
+
+### Logging
+
+Every request gets a correlation ID (reused from a safe incoming `X-Request-Id` header or generated), returned on the `X-Request-Id` response header and included in error bodies. `req.log` is a child logger carrying that ID.
+
+- **Access logs** — one structured line per request: method, path, status, duration, IP, user ID, user agent, request ID. Level follows the outcome (`5xx` → `error`, `4xx` → `warn`, otherwise `info`). Health/metrics probes log at `debug` only.
+- **Application logs** — auth events (registration, login success/failure with masked email, logout), Gemini calls (operation, model, duration, token counts — never prompt/response content), rate-limit rejections, and unhandled errors.
+- **Sensitive data** — fields matching password, token, secret, authorization, cookie, API key, etc. are automatically replaced with `[REDACTED]`.
+- **Output** — pretty console logs in development; JSON logs in production. In production, logs are also written to `server/logs/combined.log` and `server/logs/error.log` (10 MB rotation, 5 files) unless `LOG_TO_FILE=false`.
+- **Process-level** — `unhandledRejection` and `uncaughtException` are logged (and sent to Sentry when configured); `SIGTERM`/`SIGINT` trigger a graceful shutdown with log + Sentry flush.
+
+### Monitoring
+
+- **Sentry** (optional) — set `SENTRY_DSN` to enable error tracking. 5xx errors are captured automatically; errors include `requestId` and the authenticated user ID. Set `SENTRY_TRACES_SAMPLE_RATE` (0–1) to control performance tracing.
+- **`GET /api/health`** — liveness/readiness probe. Returns `200 { status: "ok" }` when MongoDB is connected and `503 { status: "degraded" }` otherwise, plus DB state and uptime.
+- **`GET /api/metrics`** — JSON snapshot of in-process metrics: request totals, status-code breakdown, average/max latency, 5xx count, rate-limit rejections per limiter, AI call counts/errors/latency per operation, memory usage and uptime. Send `Authorization: Bearer <METRICS_TOKEN>` or `X-Metrics-Token: <METRICS_TOKEN>` when a token is configured; without a token the endpoint is only exposed outside production.
+- **Request IDs in error bodies** — use the returned `requestId` to find the matching log line, or `eventId` to look up the Sentry event.
+
+### Rate limiting
+
+| Limiter | Scope | Default | Env overrides | Key |
+|---|---|---|---|---|
+| `api` | All `/api` routes (health/metrics excluded) | 100 / 15 min | `RATE_LIMIT_MAX`, `RATE_LIMIT_WINDOW_MS` | Client IP |
+| `ai` | `/api/code/*` (translate, analyze, optimize, explain, chat) | 10 / 1 min | `AI_RATE_LIMIT_MAX`, `AI_RATE_LIMIT_WINDOW_MS` | `user:<id>` when authenticated, else IP |
+| `auth` | `/api/auth/register`, `/login`, `/google` | 20 / 15 min (successful attempts don't count) | `AUTH_RATE_LIMIT_MAX`, `AUTH_RATE_LIMIT_WINDOW_MS` | Client IP |
+
+Responses include standard `RateLimit-Policy`/`RateLimit` headers. When a limit is exceeded the API returns `429` with `Retry-After`, plus:
+
+```json
+{
+  "success": false,
+  "code": "RATE_LIMITED",
+  "message": "Too many AI requests. Please slow down.",
+  "limiter": "ai",
+  "retryAfterSeconds": 42,
+  "requestId": "…"
+}
+```
+
+Every rejection is logged and counted in `/api/metrics`. Counters are stored in memory per instance; if you scale to multiple instances, configure a shared store (e.g. Redis) in `rateLimit.middleware.js`.
+
+---
+
 ## Deployment
 
 ### Frontend — Vercel
@@ -154,7 +210,7 @@ cd client && npm test
 
 ## API Reference
 
-All endpoints except `/api/auth/*` and `/api/health` require a `Bearer <token>` in the `Authorization` header.
+All endpoints except `/api/auth/*`, `/api/health`, and `/api/metrics` require a `Bearer <token>` in the `Authorization` header.
 
 | Method | Endpoint | Auth | Description |
 |---|---|---|---|
@@ -171,7 +227,8 @@ All endpoints except `/api/auth/*` and `/api/health` require a `Bearer <token>` 
 | `POST` | `/api/history` | ✓ | Save history entry |
 | `DELETE` | `/api/history/:id` | ✓ | Delete history entry |
 | `PATCH` | `/api/history/:id` | ✓ | Update entry (favorite toggle, etc.) |
-| `GET` | `/api/health` | — | Health check |
+| `GET` | `/api/health` | — | Health/readiness check (200 ok, 503 degraded) |
+| `GET` | `/api/metrics` | Token (see above) | Monitoring metrics snapshot |
 
 ---
 
@@ -194,11 +251,11 @@ smart-code-translater/
 │   │   ├── config/           # DB, Gemini, Google Auth config
 │   │   ├── constants/        # Prompts, language mappings
 │   │   ├── controllers/      # Route handlers
-│   │   ├── middleware/        # Auth, rate limiting, error handling
+│   │   ├── middleware/        # Auth, request context/access logs, rate limiting, error handling
 │   │   ├── models/           # Mongoose schemas
-│   │   ├── routes/           # Route definitions
+│   │   ├── routes/           # Route definitions (+ system routes: health, metrics)
 │   │   ├── services/         # Business logic
-│   │   └── utils/            # Logger, JWT, prompt parser
+│   │   └── utils/            # Logger (redaction), metrics registry, JWT, prompt parser
 │   └── tests/
 ├── .github/workflows/        # CI/CD pipelines
 ├── .env.example              # Environment variable reference

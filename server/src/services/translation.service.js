@@ -7,7 +7,7 @@ export const translateCode = async (code, sourceLanguage, targetLanguage) => {
   const sourceName = getLanguageName(sourceLanguage);
   const targetName = getLanguageName(targetLanguage);
   const prompt = TRANSLATE_PROMPT(code, sourceName, targetName);
-  const rawResponse = await askGemini(prompt);
+  const rawResponse = await askGemini(prompt, "translate");
   const translatedCode = cleanCodeResponse(rawResponse);
   return { translatedCode };
 };

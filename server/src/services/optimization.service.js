@@ -6,7 +6,7 @@ import { getLanguageName } from "../constants/languages.js";
 export const optimizeCode = async (code, language) => {
   const langName = getLanguageName(language);
   const prompt = OPTIMIZE_PROMPT(code, langName);
-  const rawResponse = await askGemini(prompt);
+  const rawResponse = await askGemini(prompt, "optimize");
   const result = parseGeminiJSON(rawResponse);
   return {
     optimizedCode: result.optimizedCode,

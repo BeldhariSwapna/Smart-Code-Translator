@@ -1,8 +1,8 @@
 import generateContent from "../config/gemini.config.js";
 
-export const askGemini = async (prompt) => {
+export const askGemini = async (prompt, operation = "generate") => {
   try {
-    const response = await generateContent(prompt);
+    const response = await generateContent(prompt, { operation });
     if (!response) {
       throw new Error("Gemini returned an empty response");
     }
