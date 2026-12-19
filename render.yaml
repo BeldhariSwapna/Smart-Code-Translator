@@ -11,13 +11,25 @@ services:
         value: production
       - key: CLIENT_URL
         value: https://smart-code-translator.vercel.app
-      - key: MONGODB_URI
-        value: "mongodb+srv://swapnareddy:yesh321swapna@cluster0.styrouw.mongodb.net/smartCodeTranslator?retryWrites=true&w=majority&appName=Cluster0"
-      - key: JWT_SECRET
-        value: OftruDe1S3nljR4sGq6NZzmQx0EK2aJPHcho5AXigwML7TbIV9vWyBpkdF8YUC
+      - key: TRUST_PROXY
+        value: "1"
+      - key: LOG_LEVEL
+        value: info
       - key: JWT_EXPIRES_IN
         value: 7d
+      # Secrets are NOT stored in this file. Set them in the Render dashboard
+      # (Environment → Environment Variables) before the first deploy.
+      - key: MONGODB_URI
+        sync: false
+      - key: JWT_SECRET
+        sync: false
       - key: GOOGLE_CLIENT_ID
-        value: 501530220126-pc9en4im9k3ib0418rjmrvdu6n0gvv23.apps.googleusercontent.com
+        sync: false
       - key: GEMINI_API_KEY
-        value: YOUR_GEMINI_API_KEY_HERE
+        sync: false
+      # Optional observability (add in the Render dashboard if wanted;
+      # leave unset to disable Sentry / protect metrics by environment):
+      # - key: SENTRY_DSN
+      #   sync: false
+      # - key: METRICS_TOKEN
+      #   sync: false

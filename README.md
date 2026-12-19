@@ -202,8 +202,8 @@ Every rejection is logged and counted in `/api/metrics`. Counters are stored in 
 | 2 | Set **Root Directory** to `server/` |
 | 3 | **Build Command:** `npm install` |
 | 4 | **Start Command:** `npm start` |
-| 5 | Add all env vars from `server/.env` |
-| 6 | Set `NODE_ENV=production` and `CLIENT_URL` to your Vercel domain |
+| 5 | Set the secret env vars in the Render dashboard (`MONGODB_URI`, `JWT_SECRET`, `GOOGLE_CLIENT_ID`, `GEMINI_API_KEY`); `render.yaml` references them with `sync: false` so no secrets live in the repo |
+| 6 | Set `NODE_ENV=production` and `CLIENT_URL` to your Vercel domain (already set in `render.yaml`), and keep `TRUST_PROXY=1` so rate limiting sees real client IPs |
 | 7 | Deploy |
 
 ---
