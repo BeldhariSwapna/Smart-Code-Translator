@@ -1,10 +1,58 @@
-import rateLimit, { ipKeyGenerator } from "express-rate-limit";
+import { rateLimit, ipKeyGenerator } from "express-rate-limit";
+import { RedisStore } from "rate-limit-redis";
+import { createClient } from "redis";
 import logger from "../utils/logger.js";
 import { recordRateLimit } from "../utils/metrics.js";
 
 const positiveInt = (value, fallback) => {
   const parsed = Number.parseInt(value, 10);
   return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
+};
+
+/**
+ * Optional shared store. On a single instance the default in-memory store is
+ * correct; when REDIS_URL is set (or RATE_LIMIT_STORE=redis) counters are
+ * shared across instances so limits hold when scaling horizontally.
+ */
+const redisEnabled = () =>
+  process.env.RATE_LIMIT_STORE !== "memory" &&
+  (process.env.RATE_LIMIT_STORE === "redis" || Boolean(process.env.REDIS_URL));
+
+let redisClient = null;
+
+const getRedisClient = () => {
+  if (!redisEnabled()) return null;
+  if (!redisClient) {
+    redisClient = createClient({ url: process.env.REDIS_URL });
+    redisClient.on("error", (error) => {
+      logger.error("Redis client error", { error: error.message });
+    });
+    redisClient
+      .connect()
+      .then(() => logger.info("Redis connected - using shared rate-limit store"))
+      .catch((error) => {
+        logger.error("Redis connection failed - falling back to in-memory limits", {
+          error: error.message,
+        });
+      });
+  }
+  return redisClient;
+};
+
+const createStore = (name) => {
+  const client = getRedisClient();
+  if (!client) return undefined;
+
+  return new RedisStore({
+    prefix: `ratelimit:${name}:`,
+    sendCommand: (...args) => client.sendCommand(args),
+  });
+};
+
+export const closeRateLimitStore = async () => {
+  if (redisClient?.isOpen) {
+    await redisClient.quit().catch(() => {});
+  }
 };
 
 /**
@@ -25,7 +73,7 @@ const userOrIpKey = (req) => {
  *    `retryAfterSeconds`,
  *  - sets the `Retry-After` header,
  *  - logs every rejection (warn) and increments the monitoring counter,
- *  - keeps serving traffic if a future shared store (e.g. Redis) fails.
+ *  - keeps serving traffic if the shared store (e.g. Redis) fails.
  */
 export const createLimiter = ({
   name,
@@ -39,6 +87,7 @@ export const createLimiter = ({
   return rateLimit({
     windowMs,
     limit,
+    store: createStore(name),
     standardHeaders: "draft-7",
     legacyHeaders: false,
     skipSuccessfulRequests,
@@ -114,5 +163,15 @@ export const authLimiter = createLimiter({
   limit: positiveInt(process.env.AUTH_RATE_LIMIT_MAX, 20),
   message: "Too many attempts. Try again later.",
   skipSuccessfulRequests: true,
+  keyGenerator: (req) => `ip:${ipKeyGenerator(req.ip || "0.0.0.0")}`,
+});
+
+// Refresh-token rotation: generous for normal page loads, tight enough to
+// stop token guessing.
+export const refreshLimiter = createLimiter({
+  name: "refresh",
+  windowMs: FIFTEEN_MINUTES,
+  limit: positiveInt(process.env.REFRESH_RATE_LIMIT_MAX, 60),
+  message: "Too many session refreshes. Please log in again.",
   keyGenerator: (req) => `ip:${ipKeyGenerator(req.ip || "0.0.0.0")}`,
 });

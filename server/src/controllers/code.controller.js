@@ -123,7 +123,7 @@ export const chat = async (req, res, next) => {
         message: "code, language, and messages array are required.",
       });
     }
-    if (!validLanguageIds.has(language)) {
+    if (language !== "text" && !validLanguageIds.has(language)) {
       return res.status(400).json({ success: false, message: "Invalid language." });
     }
     const response = await chatAboutCode(code, language, messages);

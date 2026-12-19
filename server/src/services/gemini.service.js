@@ -8,6 +8,8 @@ export const askGemini = async (prompt, operation = "generate") => {
     }
     return response;
   } catch (error) {
-    throw new Error(`Gemini service error: ${error.message}`);
+    const wrapped = new Error(`Gemini service error: ${error.message}`);
+    wrapped.statusCode = error.statusCode || 502;
+    throw wrapped;
   }
 };

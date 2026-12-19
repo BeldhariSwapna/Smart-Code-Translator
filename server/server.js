@@ -11,25 +11,29 @@ dotenv.config({ path: path.resolve(__dirname, ".env") });
 
 import logger from "./src/utils/logger.js";
 import { registerProcessErrorHandlers } from "./src/middleware/observability.middleware.js";
+import { config, validateEnv } from "./src/config/env.config.js";
 
-const env = process.env.NODE_ENV || "development";
+// Fail fast with a clear message if required configuration is missing.
+validateEnv();
 
-if (process.env.SENTRY_DSN) {
-  const sampleRate = Number.parseFloat(process.env.SENTRY_TRACES_SAMPLE_RATE ?? "0");
+const env = config.NODE_ENV;
+
+if (config.SENTRY_DSN) {
+  const sampleRate = Number.parseFloat(config.SENTRY_TRACES_SAMPLE_RATE ?? "0");
   const tracesSampleRate = Number.isFinite(sampleRate)
     ? sampleRate
     : env === "production" ? 0.1 : 0;
 
   Sentry.init({
-    dsn: process.env.SENTRY_DSN,
-    environment: process.env.SENTRY_ENVIRONMENT || env,
-    release: process.env.SENTRY_RELEASE || undefined,
+    dsn: config.SENTRY_DSN,
+    environment: config.SENTRY_ENVIRONMENT || env,
+    release: config.SENTRY_RELEASE || undefined,
     tracesSampleRate,
     // Don't send request bodies / cookies / auth headers to Sentry by default.
     sendDefaultPii: false,
   });
   logger.info("Sentry initialized", {
-    environment: process.env.SENTRY_ENVIRONMENT || env,
+    environment: config.SENTRY_ENVIRONMENT || env,
     tracesSampleRate,
   });
 } else {
@@ -43,7 +47,8 @@ dns.setServers(["8.8.8.8", "1.1.1.1"]);
 
 const { default: app } = await import("./src/app.js");
 const { default: connectDB } = await import("./src/config/db.config.js");
-const PORT = process.env.PORT || 5000;
+const { closeRateLimitStore } = await import("./src/middleware/rateLimit.middleware.js");
+const PORT = config.PORT;
 let server;
 let shuttingDown = false;
 
@@ -90,6 +95,9 @@ const gracefulShutdown = async (signal) => {
 
   await mongoose.connection.close(false);
   logger.info("MongoDB connection closed.");
+
+  await closeRateLimitStore();
+  logger.info("Rate-limit store closed.");
 
   if (Sentry.isInitialized()) {
     await Sentry.flush(2000).catch(() => {});

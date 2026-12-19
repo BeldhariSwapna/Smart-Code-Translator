@@ -2,12 +2,11 @@ import * as historyService from "../services/history.service.js";
 
 export const getHistory = async (req, res, next) => {
   try {
-    const page = parseInt(req.query.page) || 1;
-    const limit = parseInt(req.query.limit) || 10;
+    const { page, limit, type, language, favorite } = req.validatedQuery;
     const filters = {};
-    if (req.query.type) filters.type = req.query.type;
-    if (req.query.language) filters.language = req.query.language;
-    if (req.query.favorite !== undefined) filters.favorite = req.query.favorite === "true";
+    if (type) filters.type = type;
+    if (language) filters.language = language;
+    if (favorite !== undefined) filters.favorite = favorite;
     const result = await historyService.getUserHistory(req.user._id, page, limit, filters);
     return res.json({ success: true, data: result });
   } catch (error) {
@@ -17,7 +16,7 @@ export const getHistory = async (req, res, next) => {
 
 export const getHistoryItem = async (req, res, next) => {
   try {
-    const entry = await historyService.getHistoryEntry(req.params.id, req.user._id);
+    const entry = await historyService.getHistoryEntry(req.validatedParams.id, req.user._id);
     return res.json({ success: true, data: entry });
   } catch (error) {
     if (error.statusCode) {
@@ -29,7 +28,7 @@ export const getHistoryItem = async (req, res, next) => {
 
 export const deleteHistoryItem = async (req, res, next) => {
   try {
-    await historyService.deleteHistoryEntry(req.params.id, req.user._id);
+    await historyService.deleteHistoryEntry(req.validatedParams.id, req.user._id);
     return res.json({ success: true, data: { message: "Entry deleted" } });
   } catch (error) {
     if (error.statusCode) {
@@ -50,7 +49,7 @@ export const clearHistory = async (req, res, next) => {
 
 export const toggleFavorite = async (req, res, next) => {
   try {
-    const entry = await historyService.toggleFavorite(req.params.id, req.user._id);
+    const entry = await historyService.toggleFavorite(req.validatedParams.id, req.user._id);
     return res.json({ success: true, data: entry });
   } catch (error) {
     if (error.statusCode) {

@@ -1,5 +1,5 @@
 import { useState, useContext } from "react";
-import { useNavigate, Navigate } from "react-router-dom";
+import { useNavigate, Navigate, Link } from "react-router-dom";
 import { GoogleLogin } from "@react-oauth/google";
 import toast from "react-hot-toast";
 import { AuthContext } from "../context/AuthContext.jsx";
@@ -22,15 +22,15 @@ function LoginPage() {
     if (loading) return;
     if (!email || !password) return toast.error("Please fill in all fields.");
     if (isSignUp && !name) return toast.error("Please enter your name.");
-    if (password.length < 6)
-      return toast.error("Password must be at least 6 characters.");
+    if (isSignUp && password.length < 8)
+      return toast.error("Password must be at least 8 characters.");
 
     setLoading(true);
     try {
       const result = isSignUp
         ? await register(name, email, password)
         : await emailLogin(email, password);
-      login(result.token, result.user);
+      login(result.user);
       toast.success(
         isSignUp
           ? `Welcome, ${result.user.name}!`
@@ -47,7 +47,7 @@ function LoginPage() {
   const handleGoogleSuccess = async (credentialResponse) => {
     try {
       const result = await googleLogin(credentialResponse.credential);
-      login(result.token, result.user);
+      login(result.user);
       toast.success(`Welcome, ${result.user.name}!`);
       navigate("/");
     } catch {
@@ -121,12 +121,22 @@ function LoginPage() {
               />
             </div>
             <div>
-              <label className="block text-sm text-gray-400 mb-1.5">Password</label>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="block text-sm text-gray-400">Password</label>
+                {!isSignUp && (
+                  <Link
+                    to="/forgot-password"
+                    className="text-xs text-accent hover:text-accent-hover"
+                  >
+                    Forgot password?
+                  </Link>
+                )}
+              </div>
               <input
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="At least 6 characters"
+                placeholder={isSignUp ? "At least 8 characters" : "Your password"}
                 className="w-full bg-dark-bg border border-gray-700 rounded-xl px-4 py-2.5 text-gray-200
                            placeholder-gray-600 focus:outline-none focus:ring-2 focus:ring-accent/50
                            focus:border-accent/50 transition-all text-sm"

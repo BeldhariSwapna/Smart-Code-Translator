@@ -2,6 +2,7 @@ import express from "express";
 import cors from "cors";
 import helmet from "helmet";
 import compression from "compression";
+import cookieParser from "cookie-parser";
 import * as Sentry from "@sentry/node";
 import fs from "fs";
 import path from "path";
@@ -14,6 +15,7 @@ import {
 } from "./middleware/error.middleware.js";
 import { apiLimiter } from "./middleware/rateLimit.middleware.js";
 import { requestContext, accessLogger } from "./middleware/observability.middleware.js";
+import { verifyOrigin } from "./middleware/origin.middleware.js";
 import logger from "./utils/logger.js";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -53,13 +55,21 @@ app.use(accessLogger);
 // Compress responses
 app.use(compression());
 
-// Allow React frontend to talk to this backend
+// Allow the React frontend (cookie-authenticated, so credentials enabled)
 app.use(cors({
     origin: process.env.CLIENT_URL || "http://localhost:5173",
+    credentials: true,
+    exposedHeaders: ["X-Request-Id", "RateLimit", "RateLimit-Policy", "Retry-After"],
 }));
+
+// Parse cookies (httpOnly access/refresh tokens)
+app.use(cookieParser());
 
 // Convert incoming JSON requests to JavaScript objects
 app.use(express.json({ limit: "1mb" }));
+
+// CSRF defence for cookie-authenticated state-changing requests
+app.use("/api", verifyOrigin);
 
 // Global rate limit (health/metrics probes are excluded inside apiLimiter)
 app.use("/api", apiLimiter);
