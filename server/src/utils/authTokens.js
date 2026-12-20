@@ -76,10 +76,17 @@ export const setAuthCookies = (res, { accessToken, refreshToken }) => {
   const base = baseCookieOptions();
   const refreshMs = refreshDays() * 24 * 60 * 60 * 1000;
 
+  // Align the cookie lifetime with the token's actual expiry (the access
+  // token TTL is configurable via JWT_ACCESS_EXPIRES_IN).
+  const decoded = jwt.decode(accessToken);
+  const accessMs = decoded?.exp
+    ? Math.max(1000, decoded.exp * 1000 - Date.now())
+    : 15 * 60 * 1000;
+
   res.cookie(ACCESS_COOKIE, accessToken, {
     ...base,
     path: "/",
-    maxAge: 15 * 60 * 1000,
+    maxAge: accessMs,
   });
 
   // The refresh token is only sent to auth endpoints, shrinking its exposure.

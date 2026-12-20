@@ -1,4 +1,5 @@
 import { Component } from "react";
+import * as Sentry from "@sentry/react";
 
 class ErrorBoundary extends Component {
   constructor(props) {
@@ -8,6 +9,12 @@ class ErrorBoundary extends Component {
 
   static getDerivedStateFromError(error) {
     return { hasError: true, error };
+  }
+
+  componentDidCatch(error, info) {
+    Sentry.captureException(error, {
+      extra: { componentStack: info?.componentStack },
+    });
   }
 
   render() {

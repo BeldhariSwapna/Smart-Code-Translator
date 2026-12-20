@@ -87,13 +87,11 @@ export const validateEnv = () => {
   }
 
   if (errors.length) {
-    // eslint-disable-next-line no-console
     console.error(`Invalid configuration:\n- ${errors.join("\n- ")}`);
     process.exit(1);
   }
 
   if (warnings.length) {
-    // eslint-disable-next-line no-console
     console.warn(`Configuration warnings:\n- ${warnings.join("\n- ")}`);
   }
 

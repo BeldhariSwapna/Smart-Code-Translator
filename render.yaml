@@ -3,9 +3,10 @@ services:
     name: smart-code-translater-api
     runtime: node
     rootDir: server
-    buildCommand: npm install
+    buildCommand: npm ci --omit=dev
     startCommand: npm start
     plan: free
+    healthCheckPath: /api/health
     envVars:
       - key: NODE_ENV
         value: production
@@ -15,10 +16,13 @@ services:
         value: "1"
       - key: LOG_LEVEL
         value: info
-      - key: JWT_EXPIRES_IN
-        value: 7d
+      - key: JWT_ACCESS_EXPIRES_IN
+        value: 15m
+      - key: JWT_REFRESH_EXPIRES_DAYS
+        value: "7"
+
       # Secrets are NOT stored in this file. Set them in the Render dashboard
-      # (Environment → Environment Variables) before the first deploy.
+      # (Environment -> Environment Variables) before the first deploy.
       - key: MONGODB_URI
         sync: false
       - key: JWT_SECRET
@@ -27,9 +31,17 @@ services:
         sync: false
       - key: GEMINI_API_KEY
         sync: false
-      # Optional observability (add in the Render dashboard if wanted;
-      # leave unset to disable Sentry / protect metrics by environment):
+
+      # Optional integrations (leave unset to disable):
+      # - key: RESEND_API_KEY      # password-reset emails
+      #   sync: false
+      # - key: EMAIL_FROM          # e.g. "Smart Code Translator <no-reply@yourdomain.com>"
+      #   sync: false
+      # - key: APP_URL             # frontend URL used in reset links (defaults to CLIENT_URL)
+      #   sync: false
       # - key: SENTRY_DSN
       #   sync: false
-      # - key: METRICS_TOKEN
+      # - key: METRICS_TOKEN       # required to expose /api/metrics in production
+      #   sync: false
+      # - key: REDIS_URL           # shared rate-limit store when running >1 instance
       #   sync: false

@@ -84,6 +84,8 @@ export const getMetrics = () => {
       errors5xx: state.errorsTotal,
       avgDurationMs: state.latency.count ? round(state.latency.totalMs / state.latency.count) : 0,
       maxDurationMs: round(state.latency.maxMs),
+      durationCount: state.latency.count,
+      durationSumMs: round(state.latency.totalMs),
     },
     rateLimiting: {
       total: state.rateLimitedTotal,
@@ -99,4 +101,87 @@ export const getMetrics = () => {
   };
 };
 
-export default { recordRequestStart, recordRequestEnd, recordRateLimit, recordAiRequest, getMetrics };
+const promEscape = (value) =>
+  String(value).replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\n/g, "\\n");
+
+/**
+ * Prometheus text exposition format (version 0.0.4) for scraping by
+ * Prometheus / Grafana Agent / Render metrics integrations.
+ */
+export const renderPrometheusMetrics = () => {
+  const metrics = getMetrics();
+  const memory = process.memoryUsage();
+  const lines = [];
+
+  const add = (name, type, help, samples) => {
+    lines.push(`# HELP ${name} ${help}`, `# TYPE ${name} ${type}`);
+    for (const [labels, value] of samples) {
+      const labelStr = labels
+        ? `{${Object.entries(labels)
+            .map(([key, val]) => `${key}="${promEscape(val)}"`)
+            .join(",")}}`
+        : "";
+      lines.push(`${name}${labelStr} ${value}`);
+    }
+  };
+
+  add("sc_uptime_seconds", "gauge", "Process uptime in seconds.", [[null, metrics.processUptimeSeconds]]);
+  add("sc_requests_total", "counter", "Total HTTP requests received.", [[null, metrics.requests.total]]);
+  add("sc_requests_in_flight", "gauge", "HTTP requests currently being served.", [[null, metrics.requests.inFlight]]);
+  add(
+    "sc_requests_by_status_total",
+    "counter",
+    "HTTP responses by status code.",
+    Object.entries(metrics.requests.byStatus).map(([status, count]) => [{ status }, count])
+  );
+  add("sc_request_duration_ms_sum", "counter", "Sum of request durations in milliseconds.", [
+    [null, metrics.requests.durationSumMs],
+  ]);
+  add("sc_request_duration_ms_count", "counter", "Number of timed requests.", [
+    [null, metrics.requests.durationCount],
+  ]);
+  add("sc_errors_5xx_total", "counter", "Responses with status >= 500.", [[null, metrics.requests.errors5xx]]);
+  add("sc_rate_limited_total", "counter", "Rate-limited (429) responses.", [
+    [null, metrics.rateLimiting.total],
+  ]);
+  add(
+    "sc_rate_limited_by_limiter_total",
+    "counter",
+    "Rate-limited responses by limiter name.",
+    Object.entries(metrics.rateLimiting.byLimiter).map(([limiter, count]) => [{ limiter }, count])
+  );
+  add(
+    "sc_ai_requests_total",
+    "counter",
+    "AI requests by operation.",
+    Object.entries(metrics.ai).map(([operation, bucket]) => [{ operation }, bucket.count])
+  );
+  add(
+    "sc_ai_request_errors_total",
+    "counter",
+    "Failed AI requests by operation.",
+    Object.entries(metrics.ai).map(([operation, bucket]) => [{ operation }, bucket.errors])
+  );
+  add(
+    "sc_ai_request_avg_duration_ms",
+    "gauge",
+    "Average AI request duration in milliseconds by operation.",
+    Object.entries(metrics.ai).map(([operation, bucket]) => [{ operation }, bucket.avgDurationMs])
+  );
+  add("sc_process_memory_bytes", "gauge", "Process memory usage in bytes.", [
+    [{ type: "rss" }, memory.rss],
+    [{ type: "heapTotal" }, memory.heapTotal],
+    [{ type: "heapUsed" }, memory.heapUsed],
+  ]);
+
+  return `${lines.join("\n")}\n`;
+};
+
+export default {
+  recordRequestStart,
+  recordRequestEnd,
+  recordRateLimit,
+  recordAiRequest,
+  getMetrics,
+  renderPrometheusMetrics,
+};

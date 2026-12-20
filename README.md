@@ -1,52 +1,58 @@
 <div align="center">
-  <h1>Smart Code Translater</h1>
-  <p>AI-powered code translation, analysis, optimization, and mentorship — powered by <strong>Google Gemini</strong>.</p>
-  <p>
-    <a href="#features">Features</a> •
-    <a href="#tech-stack">Tech Stack</a> •
-    <a href="#getting-started">Getting Started</a> •
-    <a href="#deployment">Deployment</a> •
-    <a href="#api-reference">API</a>
-  </p>
+
+# Smart Code Translator
+
+**AI-powered code translation, analysis, optimization, explanation and mentorship — powered by Google Gemini.**
+
+[Features](#features) · [Tech Stack](#tech-stack) · [Getting Started](#getting-started) · [API](#api-reference) · [Operations](#operations) · [Deployment](#deployment)
+
 </div>
 
 ---
 
 ## Overview
 
-Smart Code Translater is a full-stack web application that leverages Google's Gemini AI to help developers translate code between 18+ programming languages, analyze complexity, optimize performance, explain code logic, and get real-time mentorship through an AI chatbot.
+Smart Code Translator is a full-stack MERN application that uses Google Gemini to
+translate code between 18+ languages, analyse time/space complexity, suggest
+optimizations, explain code in plain language, and answer follow-up questions in
+an AI mentor chat.
 
----
+The project is hardened for production: structured logs with request IDs,
+error tracking, Prometheus-compatible metrics, layered rate limiting, cookie
+sessions with refresh-token rotation, input validation, account lockout,
+password reset, automated backups and CI that lints, tests, builds and audits.
 
 ## Features
 
 | Feature | Description |
 |---|---|
-| **Translate** | Convert code between 18+ languages with syntax-perfect output |
-| **Analyze** | Get time & space complexity analysis with improvement suggestions |
-| **Optimize** | Receive performance-optimized code alternatives |
-| **Explain** | Understand complex code in simple natural language |
-| **AI Mentor** | Floating chatbot that's aware of your current editor code — ask questions conversationally |
-| **History** | Search, filter by type/language, bookmark favorites, paginated |
-| **Auth** | Email/password registration + Google OAuth |
-| **Diff View** | Side-by-side comparison of original vs translated code |
+| **Translate** | Convert code between 18+ languages with syntax-aware output |
+| **Analyze** | Time and space complexity with improvement suggestions |
+| **Optimize** | Performance-optimized alternatives |
+| **Explain** | Plain-language walkthrough of complex code |
+| **AI Mentor** | Context-aware chatbot that sees the current editor code |
+| **History** | Search, filter by type/language, favourites, pagination |
+| **Auth** | Email/password + Google OAuth, httpOnly cookie sessions |
+| **Account security** | Refresh rotation, reuse detection, lockout, password reset |
+| **Diff View** | Side-by-side original vs translated code |
 | **Download** | Export translated/optimized code as files |
-
----
+| **Observability** | Health, JSON/Prometheus metrics, Sentry, structured logs |
+| **Backups** | Nightly MongoDB backup workflow + restore script |
 
 ## Tech Stack
 
 ```
-Frontend         React 19 · Vite · Tailwind CSS 3 · Monaco Editor
-Backend          Node.js · Express 5 · Mongoose
-Database         MongoDB Atlas
-AI               Google Gemini (gemini-3.5-flash)
-Auth             JWT · Google OAuth 2.0
-Logging          Winston (structured + file logs, request IDs)
-Monitoring       Sentry (optional) · /api/metrics · /api/health
-Rate Limiting    express-rate-limit (per IP / per user)
-Testing          Vitest · Supertest
-CI/CD            GitHub Actions
+Frontend        React 19 · Vite · Tailwind CSS 3 · Monaco Editor
+Backend         Node.js 20+ · Express 5 · Mongoose 9
+Database        MongoDB Atlas
+AI              Google Gemini (gemini-2.5-flash + fallbacks)
+Auth            Short-lived JWT access tokens + rotating refresh sessions, Google OAuth 2.0
+Validation      Zod schemas on every write endpoint
+Logging         Winston (structured JSON, request IDs, secret redaction)
+Monitoring      Sentry (optional) · /api/health · /api/metrics (JSON + Prometheus)
+Rate limiting   express-rate-limit (per IP / per user, optional Redis store)
+Testing         Vitest · Supertest
+CI/CD           GitHub Actions
 ```
 
 ---
@@ -56,85 +62,169 @@ CI/CD            GitHub Actions
 ### Prerequisites
 
 - Node.js 20+
-- MongoDB Atlas cluster (or local instance)
-- Google Gemini API key ([get one free](https://aistudio.google.com/apikey))
-- Google OAuth 2.0 Client ID ([create in GCP Console](https://console.cloud.google.com/apis/credentials))
+- MongoDB Atlas cluster (or local MongoDB)
+- Google Gemini API key — <https://aistudio.google.com/apikey>
+- Google OAuth 2.0 Client ID — <https://console.cloud.google.com/apis/credentials>
+- Optional: Resend API key for password-reset emails
 
 ### Installation
 
 ```bash
-# Clone the repository
 git clone https://github.com/BeldhariSwapna/Smart-Code-Translator.git
-cd smart-code-translater
+cd Smart-Code-Translator
 
-# Install server dependencies
-cd server
-npm install
-
-# Install client dependencies
-cd ../client
-npm install
+cd server && npm install
+cd ../client && npm install
 ```
 
 ### Configuration
 
-**Server** — `server/.env`
+Copy [`.env.example`](./.env.example) to `server/.env` and fill in the values.
+The server validates configuration at startup and exits with a clear message if
+required values are missing or invalid.
+
+Minimum for local development:
 
 ```env
 PORT=5000
 NODE_ENV=development
 CLIENT_URL=http://localhost:5173
-MONGODB_URI=mongodb+srv://<user>:<pass>@cluster0.xxxxx.mongodb.net/smartCodeTranslator
-JWT_SECRET=<64-char-random-string>
-JWT_EXPIRES_IN=7d
-GOOGLE_CLIENT_ID=<your-google-client-id>
-GEMINI_API_KEY=<your-gemini-api-key>
-
-# Observability & rate limiting (all optional — see .env.example)
-LOG_LEVEL=info
-TRUST_PROXY=1
-SENTRY_DSN=
-METRICS_TOKEN=
-RATE_LIMIT_MAX=100
-AI_RATE_LIMIT_MAX=10
-AUTH_RATE_LIMIT_MAX=20
+MONGODB_URI=mongodb+srv://<user>:<pass>@<cluster>.mongodb.net/<db>
+JWT_SECRET=<at-least-32-random-characters>
+GOOGLE_CLIENT_ID=<google-oauth-client-id>
+GEMINI_API_KEY=<gemini-api-key>
 ```
 
-> On Render set `TRUST_PROXY=1` so rate limiting sees real client IPs. See [.env.example](.env.example) for the full list of logging, monitoring, and rate-limit settings.
+Generate a JWT secret:
 
-**Client** — `client/.env`
+```bash
+node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
+```
+
+Client `client/.env`:
 
 ```env
 VITE_API_URL=http://localhost:5000/api
-VITE_GOOGLE_CLIENT_ID=<your-google-client-id>
+VITE_GOOGLE_CLIENT_ID=<same client id as the server>
+# VITE_SENTRY_DSN=<optional>
 ```
 
 ### Run Locally
 
 ```bash
-# Terminal 1 — Server
-cd server
+# From the repository root, run both apps
 npm run dev
 
-# Terminal 2 — Client
-cd client
-npm run dev
+# Or separately
+cd server && npm run dev     # http://localhost:5000
+cd client && npm run dev     # http://localhost:5173
 ```
 
-Open [http://localhost:5173](http://localhost:5173)
-
-### Run Tests
+### Tests and Checks
 
 ```bash
-# All tests
+# From the repository root
+npm test                     # server + client tests
+
+# Server
+cd server
+npm run lint                 # ESLint
+npm test                     # Vitest + Supertest (no database required)
+npm run check                # lint + tests
+
+# Client
+cd client
+npm run lint
 npm test
-
-# Server only
-cd server && npm test
-
-# Client only
-cd client && npm test
+npm run build
 ```
+
+---
+
+## API Reference
+
+Base URL: `/api`. Browser requests authenticate with httpOnly cookies; API
+clients can send `Authorization: Bearer <access-token>`.
+
+### Auth
+
+| Method | Endpoint | Auth | Description |
+|---|---|---|---|
+| `POST` | `/auth/register` | — | Create account; sets session cookies |
+| `POST` | `/auth/login` | — | Email/password login; sets session cookies |
+| `POST` | `/auth/google` | — | Google credential login; sets session cookies |
+| `POST` | `/auth/refresh` | Refresh cookie | Rotate refresh token, issue new access token |
+| `POST` | `/auth/logout` | Optional | Revoke current session, clear cookies |
+| `GET` | `/auth/me` | Yes | Current user profile |
+| `POST` | `/auth/logout-all` | Yes | Revoke every session (bumps token version) |
+| `POST` | `/auth/forgot-password` | — | Email a single-use reset link (generic response) |
+| `POST` | `/auth/reset-password` | — | Set a new password; revokes all sessions |
+
+### Code
+
+| Method | Endpoint | Auth | Description |
+|---|---|---|---|
+| `POST` | `/code/translate` | Yes | `{ code, sourceLanguage, targetLanguage }` |
+| `POST` | `/code/analyze` | Yes | `{ code, language }` |
+| `POST` | `/code/optimize` | Yes | `{ code, language }` |
+| `POST` | `/code/explain` | Yes | `{ code, language }` |
+| `POST` | `/code/chat` | Yes | `{ code, language, messages[] }` |
+
+### History
+
+| Method | Endpoint | Auth | Description |
+|---|---|---|---|
+| `GET` | `/history` | Yes | Paginated list (`page`, `limit`, `type`, `language`, `favorite`) |
+| `GET` | `/history/:id` | Yes | Single entry |
+| `DELETE` | `/history/:id` | Yes | Delete entry |
+| `DELETE` | `/history/clear` | Yes | Delete all entries |
+| `PATCH` | `/history/:id/favorite` | Yes | Toggle favourite |
+
+### System
+
+| Method | Endpoint | Auth | Description |
+|---|---|---|---|
+| `GET` | `/health` | — | `200` when MongoDB is connected, `503` otherwise |
+| `GET` | `/metrics` | Token | JSON metrics; `?format=prometheus` for text exposition |
+
+Errors are JSON with a stable shape:
+
+```json
+{
+  "success": false,
+  "code": "VALIDATION_ERROR",
+  "message": "email: Invalid email address",
+  "details": [{ "field": "email", "message": "Invalid email address" }],
+  "requestId": "…"
+}
+```
+
+---
+
+## Security
+
+- **Sessions** — access JWT (15 min) is bound to a database session (`sid`) and
+  the user's `tokenVersion`. Refresh tokens (7 days) are opaque, stored only as
+  SHA-256 hashes, rotated on every refresh, and revoked on logout.
+- **Refresh reuse detection** — replaying a rotated token revokes every session
+  for that user and is logged as a security event.
+- **Cookies** — `httpOnly`, `Secure` in production, `SameSite=None` for the
+  cross-site Vercel → Render setup. The refresh cookie is scoped to `/api/auth`.
+- **CSRF** — state-changing requests are rejected unless the `Origin` header is
+  `CLIENT_URL` or the API's own origin. Bearer-token clients without an Origin
+  header are unaffected.
+- **Passwords** — bcrypt cost 12, hashes excluded from queries by default.
+- **Lockout** — accounts lock after `MAX_FAILED_LOGINS` failures for
+  `LOGIN_LOCK_MINUTES`; login responses never reveal whether an email exists.
+- **Password reset** — single-use hashed token, 30-minute expiry, all sessions
+  revoked on success.
+- **Validation** — Zod schemas bound code size (100k chars), languages,
+  pagination, ObjectIds and chat message shape.
+- **Headers/transport** — Helmet, HSTS in production, CORS restricted to
+  `CLIENT_URL`, 1 MB JSON body limit.
+- **Secrets** — `.env` is git-ignored; `render.yaml` uses `sync: false`.
+  See [PRODUCTION_CHECKLIST.md](./docs/PRODUCTION_CHECKLIST.md) for rotation
+  steps, including secrets that were previously committed.
 
 ---
 
@@ -142,43 +232,72 @@ cd client && npm test
 
 ### Logging
 
-Every request gets a correlation ID (reused from a safe incoming `X-Request-Id` header or generated), returned on the `X-Request-Id` response header and included in error bodies. `req.log` is a child logger carrying that ID.
-
-- **Access logs** — one structured line per request: method, path, status, duration, IP, user ID, user agent, request ID. Level follows the outcome (`5xx` → `error`, `4xx` → `warn`, otherwise `info`). Health/metrics probes log at `debug` only.
-- **Application logs** — auth events (registration, login success/failure with masked email, logout), Gemini calls (operation, model, duration, token counts — never prompt/response content), rate-limit rejections, and unhandled errors.
-- **Sensitive data** — fields matching password, token, secret, authorization, cookie, API key, etc. are automatically replaced with `[REDACTED]`.
-- **Output** — pretty console logs in development; JSON logs in production. In production, logs are also written to `server/logs/combined.log` and `server/logs/error.log` (10 MB rotation, 5 files) unless `LOG_TO_FILE=false`.
-- **Process-level** — `unhandledRejection` and `uncaughtException` are logged (and sent to Sentry when configured); `SIGTERM`/`SIGINT` trigger a graceful shutdown with log + Sentry flush.
+- Every request gets a correlation ID (safe incoming `X-Request-Id` or
+  generated), returned as `X-Request-Id` and included in error bodies.
+- One structured access log per request: method, path, status, duration, IP,
+  user ID, user agent, request ID. Level follows the outcome.
+- Application events: auth (masked emails), Gemini calls (operation, model,
+  duration, token counts — never prompts/responses), rate-limit rejections,
+  validation failures, unhandled errors.
+- Sensitive fields (`password`, `token`, `secret`, `authorization`, `cookie`,
+  `api_key`, …) are redacted automatically.
+- JSON logs in production; pretty logs in development. Optional rotating file
+  logs under `server/logs/` (`LOG_TO_FILE=false` disables).
 
 ### Monitoring
 
-- **Sentry** (optional) — set `SENTRY_DSN` to enable error tracking. 5xx errors are captured automatically; errors include `requestId` and the authenticated user ID. Set `SENTRY_TRACES_SAMPLE_RATE` (0–1) to control performance tracing.
-- **`GET /api/health`** — liveness/readiness probe. Returns `200 { status: "ok" }` when MongoDB is connected and `503 { status: "degraded" }` otherwise, plus DB state and uptime.
-- **`GET /api/metrics`** — JSON snapshot of in-process metrics: request totals, status-code breakdown, average/max latency, 5xx count, rate-limit rejections per limiter, AI call counts/errors/latency per operation, memory usage and uptime. Send `Authorization: Bearer <METRICS_TOKEN>` or `X-Metrics-Token: <METRICS_TOKEN>` when a token is configured; without a token the endpoint is only exposed outside production.
-- **Request IDs in error bodies** — use the returned `requestId` to find the matching log line, or `eventId` to look up the Sentry event.
+- **Sentry** — set `SENTRY_DSN` to capture 5xx errors and client exceptions.
+- **`GET /api/health`** — readiness probe (MongoDB state + uptime).
+- **`GET /api/metrics`** — request totals, status breakdown, latency, 5xx,
+  rate-limit rejections per limiter, AI counts/errors/latency, memory, uptime.
+  Send `Authorization: Bearer <METRICS_TOKEN>` or
+  `X-Metrics-Token: <METRICS_TOKEN>`. Without a token the endpoint is only
+  available outside production.
+- **Prometheus** — `GET /api/metrics?format=prometheus` returns text
+  exposition format (`sc_*` metrics) for scraping.
 
 ### Rate limiting
 
 | Limiter | Scope | Default | Env overrides | Key |
 |---|---|---|---|---|
-| `api` | All `/api` routes (health/metrics excluded) | 100 / 15 min | `RATE_LIMIT_MAX`, `RATE_LIMIT_WINDOW_MS` | Client IP |
-| `ai` | `/api/code/*` (translate, analyze, optimize, explain, chat) | 10 / 1 min | `AI_RATE_LIMIT_MAX`, `AI_RATE_LIMIT_WINDOW_MS` | `user:<id>` when authenticated, else IP |
-| `auth` | `/api/auth/register`, `/login`, `/google` | 20 / 15 min (successful attempts don't count) | `AUTH_RATE_LIMIT_MAX`, `AUTH_RATE_LIMIT_WINDOW_MS` | Client IP |
+| `api` | All `/api` routes (health/metrics excluded) | 100 / 15 min | `RATE_LIMIT_MAX`, `RATE_LIMIT_WINDOW_MS` | IP |
+| `ai` | `/api/code/*` | 10 / 1 min | `AI_RATE_LIMIT_MAX`, `AI_RATE_LIMIT_WINDOW_MS` | User ID, else IP |
+| `auth` | register / login / google / password reset | 20 / 15 min (successes excluded) | `AUTH_RATE_LIMIT_MAX`, `AUTH_RATE_LIMIT_WINDOW_MS` | IP |
+| `refresh` | `/api/auth/refresh` | 60 / 15 min | `REFRESH_RATE_LIMIT_MAX` | IP |
 
-Responses include standard `RateLimit-Policy`/`RateLimit` headers. When a limit is exceeded the API returns `429` with `Retry-After`, plus:
+Responses include `RateLimit` / `RateLimit-Policy` headers; rejections return
+`429` with `Retry-After`, `code: "RATE_LIMITED"`, `limiter`,
+`retryAfterSeconds` and `requestId`. Counters are in memory per instance by
+default; set `RATE_LIMIT_STORE=redis` and `REDIS_URL` to share them across
+instances.
 
-```json
-{
-  "success": false,
-  "code": "RATE_LIMITED",
-  "message": "Too many AI requests. Please slow down.",
-  "limiter": "ai",
-  "retryAfterSeconds": 42,
-  "requestId": "…"
-}
+### Gemini resilience
+
+Requests have a timeout (`GEMINI_TIMEOUT_MS`), bounded exponential-backoff
+retries on 429/5xx/network errors, automatic fallback models
+(`GEMINI_FALLBACK_MODELS`), a per-model circuit breaker (60 s after 3 failures)
+and a prompt-size guard (`GEMINI_MAX_PROMPT_CHARS`). When every model is
+unavailable the API returns `503` with a retry message.
+
+---
+
+## Backups
+
+Application-level backups use gzipped MongoDB Extended JSON, preserving
+`ObjectId`/`Date` types.
+
+```bash
+cd server
+npm run backup                                  # -> backups/backup-<timestamp>.json.gz
+npm run restore -- backups/<file>.json.gz        # upsert documents
+npm run restore -- backups/<file>.json.gz --wipe # replace collection contents
 ```
 
-Every rejection is logged and counted in `/api/metrics`. Counters are stored in memory per instance; if you scale to multiple instances, configure a shared store (e.g. Redis) in `rateLimit.middleware.js`.
+`.github/workflows/backup.yml` runs daily at 02:15 UTC (and on demand) using the
+`MONGODB_URI` repository secret, then uploads the backup as a 30-day artifact.
+Atlas backups should remain enabled as a second layer.
+
+See [RUNBOOK.md](./docs/RUNBOOK.md#4-backups) for the restore rehearsal.
 
 ---
 
@@ -186,82 +305,73 @@ Every rejection is logged and counted in `/api/metrics`. Counters are stored in 
 
 ### Frontend — Vercel
 
-| Step | Action |
-|---|---|
-| 1 | Push repo to GitHub |
-| 2 | Import repo in [Vercel](https://vercel.com/new) |
-| 3 | Set **Root Directory** to `client/` |
-| 4 | Add env vars: `VITE_API_URL`, `VITE_GOOGLE_CLIENT_ID` |
-| 5 | Deploy |
+1. Import the repository at <https://vercel.com/new>.
+2. Set **Root Directory** to `client/`.
+3. Add `VITE_API_URL=https://<render-service>/api`,
+   `VITE_GOOGLE_CLIENT_ID`, and optionally `VITE_SENTRY_DSN`.
+4. Deploy.
 
 ### Backend — Render
 
-| Step | Action |
-|---|---|
-| 1 | Create [Render Web Service](https://render.com) from same repo |
-| 2 | Set **Root Directory** to `server/` |
-| 3 | **Build Command:** `npm install` |
-| 4 | **Start Command:** `npm start` |
-| 5 | Set the secret env vars in the Render dashboard (`MONGODB_URI`, `JWT_SECRET`, `GOOGLE_CLIENT_ID`, `GEMINI_API_KEY`); `render.yaml` references them with `sync: false` so no secrets live in the repo |
-| 6 | Set `NODE_ENV=production` and `CLIENT_URL` to your Vercel domain (already set in `render.yaml`), and keep `TRUST_PROXY=1` so rate limiting sees real client IPs |
-| 7 | Deploy |
+1. Create a Web Service from the repository.
+2. Set **Root Directory** to `server/`, build `npm ci --omit=dev`, start
+   `npm start`.
+3. `render.yaml` configures `NODE_ENV`, `CLIENT_URL`, `TRUST_PROXY`,
+   `JWT_ACCESS_EXPIRES_IN`, `JWT_REFRESH_EXPIRES_DAYS` and the health check.
+4. Add secrets in the Render dashboard (they are `sync: false` in
+   `render.yaml`): `MONGODB_URI`, `JWT_SECRET`, `GOOGLE_CLIENT_ID`,
+   `GEMINI_API_KEY`.
+5. Recommended: `RESEND_API_KEY`, `EMAIL_FROM`, `APP_URL`, `METRICS_TOKEN`,
+   `SENTRY_DSN`.
+6. Deploy, then verify `/api/health` returns `200`.
 
----
-
-## API Reference
-
-All endpoints except `/api/auth/*`, `/api/health`, and `/api/metrics` require a `Bearer <token>` in the `Authorization` header.
-
-| Method | Endpoint | Auth | Description |
-|---|---|---|---|
-| `POST` | `/api/auth/register` | — | Register with name, email, password |
-| `POST` | `/api/auth/login` | — | Login with email, password |
-| `POST` | `/api/auth/google` | — | Google OAuth sign-in |
-| `GET` | `/api/auth/me` | ✓ | Get authenticated user profile |
-| `POST` | `/api/code/translate` | ✓ | Translate code between languages |
-| `POST` | `/api/code/analyze` | ✓ | Analyze time/space complexity |
-| `POST` | `/api/code/optimize` | ✓ | Suggest optimized code |
-| `POST` | `/api/code/explain` | ✓ | Explain code in plain language |
-| `POST` | `/api/code/chat` | ✓ | AI mentor conversation |
-| `GET` | `/api/history` | ✓ | List history (paginated) |
-| `POST` | `/api/history` | ✓ | Save history entry |
-| `DELETE` | `/api/history/:id` | ✓ | Delete history entry |
-| `PATCH` | `/api/history/:id` | ✓ | Update entry (favorite toggle, etc.) |
-| `GET` | `/api/health` | — | Health/readiness check (200 ok, 503 degraded) |
-| `GET` | `/api/metrics` | Token (see above) | Monitoring metrics snapshot |
+> **Before going live:** rotate the MongoDB password and `JWT_SECRET` — earlier
+> versions of `render.yaml` contained live credentials in git history. Follow
+> [PRODUCTION_CHECKLIST.md](./docs/PRODUCTION_CHECKLIST.md).
 
 ---
 
 ## Project Structure
 
 ```
-smart-code-translater/
-├── client/                   # React frontend
-│   ├── public/
+smart-code-translator/
+├── client/                     # React frontend
 │   ├── src/
-│   │   ├── components/       # UI components
-│   │   ├── constants/        # Language definitions
-│   │   ├── context/          # React context providers
-│   │   ├── pages/            # Route pages
-│   │   └── services/         # API client functions
-│   ├── vercel.json           # Vercel deployment config
-│   └── vite.config.js
-├── server/                   # Express backend
+│   │   ├── components/         # UI (editor, output, chatbot, error boundary)
+│   │   ├── constants/          # Language definitions
+│   │   ├── context/            # Auth + code context
+│   │   ├── pages/              # Login, register, reset, home, history
+│   │   └── services/           # Axios client (refresh interceptor) + API calls
+│   └── vercel.json
+├── server/                     # Express backend
+│   ├── scripts/                # backup.js, restore.js
 │   ├── src/
-│   │   ├── config/           # DB, Gemini, Google Auth config
-│   │   ├── constants/        # Prompts, language mappings
-│   │   ├── controllers/      # Route handlers
-│   │   ├── middleware/        # Auth, request context/access logs, rate limiting, error handling
-│   │   ├── models/           # Mongoose schemas
-│   │   ├── routes/           # Route definitions (+ system routes: health, metrics)
-│   │   ├── services/         # Business logic
-│   │   └── utils/            # Logger (redaction), metrics registry, JWT, prompt parser
-│   └── tests/
-├── .github/workflows/        # CI/CD pipelines
-├── .env.example              # Environment variable reference
-├── .gitignore
+│   │   ├── config/             # env validation, DB, Gemini, Google
+│   │   ├── constants/          # Prompts, languages
+│   │   ├── controllers/        # Route handlers
+│   │   ├── middleware/         # Auth, validation, CSRF, rate limits, errors, logs
+│   │   ├── models/             # User, Session, History
+│   │   ├── routes/             # Auth, code, history, system
+│   │   ├── services/           # Business logic + session/email/AI
+│   │   ├── utils/              # Logger, metrics, tokens, prompt parsing
+│   │   └── validation/         # Zod schemas
+│   └── tests/                  # Vitest + Supertest
+├── docs/
+│   ├── PRODUCTION_CHECKLIST.md
+│   └── RUNBOOK.md
+├── .github/workflows/          # CI + nightly backup
+├── .env.example
+├── render.yaml
 └── README.md
 ```
+
+---
+
+## Operations
+
+- [Production readiness checklist](./docs/PRODUCTION_CHECKLIST.md)
+- [Operations runbook](./docs/RUNBOOK.md) — deploy, incidents, backups,
+  secret rotation, rollback
 
 ---
 

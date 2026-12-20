@@ -9,9 +9,13 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 dotenv.config({ path: path.resolve(__dirname, ".env") });
 
-import logger from "./src/utils/logger.js";
-import { registerProcessErrorHandlers } from "./src/middleware/observability.middleware.js";
-import { config, validateEnv } from "./src/config/env.config.js";
+// Loaded dynamically AFTER dotenv so configuration validation and logger
+// settings see the values from .env (static imports are evaluated first).
+const { config, validateEnv } = await import("./src/config/env.config.js");
+const { default: logger } = await import("./src/utils/logger.js");
+const { registerProcessErrorHandlers } = await import(
+  "./src/middleware/observability.middleware.js"
+);
 
 // Fail fast with a clear message if required configuration is missing.
 validateEnv();

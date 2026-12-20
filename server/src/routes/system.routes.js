@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { timingSafeEqual } from "node:crypto";
 import mongoose from "mongoose";
-import { getMetrics } from "../utils/metrics.js";
+import { getMetrics, renderPrometheusMetrics } from "../utils/metrics.js";
 
 const router = Router();
 
@@ -66,6 +66,12 @@ router.get("/metrics", (req, res) => {
   } else if (process.env.NODE_ENV === "production") {
     // Fail closed in production when no token is configured.
     return res.status(404).json({ success: false, message: "Not found." });
+  }
+
+  if (req.query.format === "prometheus") {
+    return res
+      .type("text/plain; version=0.0.4; charset=utf-8")
+      .send(renderPrometheusMetrics());
   }
 
   return res.json({ success: true, data: getMetrics() });

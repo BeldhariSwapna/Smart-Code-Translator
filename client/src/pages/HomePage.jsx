@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useRef } from "react";
 import toast from "react-hot-toast";
 import CodeEditor from "../components/CodeEditor.jsx";
 import OutputPanel from "../components/OutputPanel.jsx";
@@ -63,7 +63,7 @@ function HomePage() {
 
   const handleDownload = () => {
     if (!result) return;
-    let content = "";
+    let content;
     let filename = `code${getFileExtension()}`;
     if (activeAction === "translate") content = result.translatedCode || "";
     else if (activeAction === "optimize") content = result.optimizedCode || "";
@@ -126,7 +126,10 @@ function HomePage() {
       setLoading(false);
     }
   };
-  handleRunRef.current = handleRun;
+  // Keep the latest handler in a ref so the keyboard shortcut always calls it.
+  useEffect(() => {
+    handleRunRef.current = handleRun;
+  });
 
   useEffect(() => {
     const onKeyDown = (e) => {
