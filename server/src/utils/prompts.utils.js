@@ -12,7 +12,7 @@ export const parseGeminiJSON = (text) => {
     }
     return JSON.parse(cleanText.trim());
   } catch (error) {
-    throw new Error(`Failed to parse Gemini response as JSON. Raw: ${text.slice(0, 200)}`);
+    throw new Error(`Failed to parse Gemini response as JSON. Raw: ${text.slice(0, 200)}`, { cause: error });
   }
 };
 

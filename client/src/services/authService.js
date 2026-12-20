@@ -25,4 +25,14 @@ const logout = async () => {
   return response.data;
 };
 
-export { register, emailLogin, googleLogin, getMe, logout };
+const forgotPassword = async (email) => {
+  const response = await API.post("/auth/forgot-password", { email });
+  return response.data.data;
+};
+
+const resetPassword = async (token, password) => {
+  const response = await API.post("/auth/reset-password", { token, password });
+  return response.data.data;
+};
+
+export { register, emailLogin, googleLogin, getMe, logout, forgotPassword, resetPassword };

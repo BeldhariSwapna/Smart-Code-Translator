@@ -3,21 +3,45 @@ services:
     name: smart-code-translater-api
     runtime: node
     rootDir: server
-    buildCommand: npm install
+    buildCommand: npm ci --omit=dev
     startCommand: npm start
     plan: free
+    healthCheckPath: /api/health
     envVars:
       - key: NODE_ENV
         value: production
       - key: CLIENT_URL
         value: https://smart-code-translator.vercel.app
+      - key: TRUST_PROXY
+        value: "1"
+      - key: LOG_LEVEL
+        value: info
+      - key: JWT_ACCESS_EXPIRES_IN
+        value: 15m
+      - key: JWT_REFRESH_EXPIRES_DAYS
+        value: "7"
+
+      # Secrets are NOT stored in this file. Set them in the Render dashboard
+      # (Environment -> Environment Variables) before the first deploy.
       - key: MONGODB_URI
-        value: "mongodb+srv://swapnareddy:yesh321swapna@cluster0.styrouw.mongodb.net/smartCodeTranslator?retryWrites=true&w=majority&appName=Cluster0"
+        sync: false
       - key: JWT_SECRET
-        value: OftruDe1S3nljR4sGq6NZzmQx0EK2aJPHcho5AXigwML7TbIV9vWyBpkdF8YUC
-      - key: JWT_EXPIRES_IN
-        value: 7d
+        sync: false
       - key: GOOGLE_CLIENT_ID
-        value: 501530220126-pc9en4im9k3ib0418rjmrvdu6n0gvv23.apps.googleusercontent.com
+        sync: false
       - key: GEMINI_API_KEY
-        value: YOUR_GEMINI_API_KEY_HERE
+        sync: false
+
+      # Optional integrations (leave unset to disable):
+      # - key: RESEND_API_KEY      # password-reset emails
+      #   sync: false
+      # - key: EMAIL_FROM          # e.g. "Smart Code Translator <no-reply@yourdomain.com>"
+      #   sync: false
+      # - key: APP_URL             # frontend URL used in reset links (defaults to CLIENT_URL)
+      #   sync: false
+      # - key: SENTRY_DSN
+      #   sync: false
+      # - key: METRICS_TOKEN       # required to expose /api/metrics in production
+      #   sync: false
+      # - key: REDIS_URL           # shared rate-limit store when running >1 instance
+      #   sync: false

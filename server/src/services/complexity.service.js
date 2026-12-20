@@ -6,7 +6,7 @@ import { getLanguageName } from "../constants/languages.js";
 export const analyzeComplexity = async (code, language) => {
   const langName = getLanguageName(language);
   const prompt = ANALYZE_COMPLEXITY_PROMPT(code, langName);
-  const rawResponse = await askGemini(prompt);
+  const rawResponse = await askGemini(prompt, "analyze");
   const result = parseGeminiJSON(rawResponse);
   return {
     timeComplexity: result.timeComplexity,

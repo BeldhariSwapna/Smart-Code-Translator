@@ -23,5 +23,5 @@ ${code}
 
   prompt += `\n\nStudent: ${lastMsg.content}\nMentor:`;
 
-  return await generateContent(prompt);
+  return await generateContent(prompt, { operation: "chat" });
 };

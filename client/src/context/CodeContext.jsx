@@ -11,4 +11,5 @@ export function CodeProvider({ children }) {
   );
 }
 
+// eslint-disable-next-line react-refresh/only-export-components -- context hook lives with its provider by design
 export const useCodeContext = () => useContext(CodeContext);

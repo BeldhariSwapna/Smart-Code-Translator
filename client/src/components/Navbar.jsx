@@ -1,7 +1,6 @@
 import { useContext } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import { AuthContext } from "../context/AuthContext.jsx";
-import { logout as logoutAPI } from "../services/authService.js";
 import toast from "react-hot-toast";
 
 function Navbar() {
@@ -12,12 +11,8 @@ function Navbar() {
   const isActive = (path) => location.pathname === path;
 
   const handleLogout = async () => {
-    try {
-      await logoutAPI();
-    } catch {
-      // ignore
-    }
-    logout();
+    // Revokes the session server-side and clears the httpOnly cookies.
+    await logout();
     toast.success("Logged out");
     navigate("/login");
   };

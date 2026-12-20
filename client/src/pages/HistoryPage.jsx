@@ -66,6 +66,8 @@ function HistoryPage() {
   }, [currentPage, filterType, filterLang, filterFav]);
 
   useEffect(() => {
+    // Fetching is an external side effect; the loading flag is managed inside it.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     fetchHistory();
   }, [fetchHistory]);
 

@@ -9,7 +9,7 @@ function ChatBot() {
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const listRef = useRef(null);
-  const { code, language, setCodeContext } = useCodeContext();
+  const { code, language } = useCodeContext();
 
   useEffect(() => {
     if (listRef.current) {
