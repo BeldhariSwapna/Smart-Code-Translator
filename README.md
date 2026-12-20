@@ -22,6 +22,18 @@ error tracking, Prometheus-compatible metrics, layered rate limiting, cookie
 sessions with refresh-token rotation, input validation, account lockout,
 password reset, automated backups and CI that lints, tests, builds and audits.
 
+## Problem Statement
+
+Developers and students often work across multiple programming languages and
+need to translate code, understand unfamiliar logic, check time/space
+complexity, optimize performance, and get explanations — usually by switching
+between several disconnected tools. Generic AI chat interfaces also lack
+context about the code currently being edited.
+
+Smart Code Translator solves this in one workspace by combining code
+translation, analysis, optimization, explanation, and a code-aware AI mentor,
+with secure authentication and saved history.
+
 ## Features
 
 | Feature | Description |
