@@ -4,7 +4,7 @@
 
 **AI-powered code translation, analysis, optimization, explanation and mentorship — powered by Google Gemini.**
 
-[Features](#features) · [Tech Stack](#tech-stack) · [Getting Started](#getting-started) · [API](#api-reference) · [Operations](#operations) · [Deployment](#deployment)
+[Features](#features) · [Tech Stack](#tech-stack) · [Screenshots](#screenshots) · [Getting Started](#getting-started) · [API](#api-reference) · [Operations](#operations) · [Deployment](#deployment)
 
 </div>
 
@@ -64,6 +64,32 @@ CI/CD           GitHub Actions
 
 > The backend runs on a free Render instance, so the first request after a
 > period of inactivity can take 30–60 seconds while it spins up.
+
+---
+
+## Screenshots
+
+Screenshots from the live deployment at
+[smart-code-translator.vercel.app](https://smart-code-translator.vercel.app).
+
+| Login | Translate |
+|---|---|
+| ![Login page](docs/screenshots/01-login.png) | ![Python to C translation](docs/screenshots/02-translate.png) |
+| **Email/password or Google sign-in** | **Side-by-side Python → C translation** |
+
+| Analyze | Optimize |
+|---|---|
+| ![Complexity analysis](docs/screenshots/03-analyze.png) | ![Optimized code and suggestions](docs/screenshots/04-optimize.png) |
+| **Time and space complexity with explanation** | **Optimized code, suggestions and diff view** |
+
+| Explain | AI Mentor |
+|---|---|
+| ![Step-by-step explanation](docs/screenshots/05-explain.png) | ![AI Mentor chat](docs/screenshots/06-ai-mentor.png) |
+| **Plain-language code walkthrough** | **Context-aware AI Mentor chat** |
+
+### History
+
+![History page with saved operations, filters and output](docs/screenshots/07-history.png)
 
 ---
 
@@ -489,7 +515,8 @@ smart-code-translator/
 │   └── tests/                  # Vitest + Supertest
 ├── docs/
 │   ├── PRODUCTION_CHECKLIST.md
-│   └── RUNBOOK.md
+│   ├── RUNBOOK.md
+│   └── screenshots/            # Application screenshots used in this README
 ├── .github/workflows/          # CI + nightly backup
 ├── .env.example
 ├── render.yaml
