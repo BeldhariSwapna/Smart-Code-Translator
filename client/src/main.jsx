@@ -15,7 +15,11 @@ if (import.meta.env.VITE_SENTRY_DSN) {
   });
 }
 
-const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
+// Google OAuth client IDs are public identifiers, not secrets. Keeping the
+// app's client ID here ensures the deployed frontend and the backend's
+// GOOGLE_CLIENT_ID always refer to the same OAuth client.
+const googleClientId =
+  "411209099641-fme4jfch8slvjq8mmk19ha4h1cu2g2f4.apps.googleusercontent.com";
 
 ReactDOM.createRoot(document.getElementById("root")).render(
     <GoogleOAuthProvider clientId={googleClientId}>

@@ -1,12 +1,17 @@
 import { OAuth2Client } from "google-auth-library";
 
-const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
+// Public Google OAuth client ID (not a secret). GOOGLE_CLIENT_ID overrides it
+// when a different OAuth client is configured for an environment.
+const googleClientId =
+    process.env.GOOGLE_CLIENT_ID ||
+    "411209099641-fme4jfch8slvjq8mmk19ha4h1cu2g2f4.apps.googleusercontent.com";
+const googleClient = new OAuth2Client(googleClientId);
 
 const verifyGoogleToken = async (credential) => {
     try {
         const ticket = await googleClient.verifyIdToken({
             idToken: credential,
-            audience: process.env.GOOGLE_CLIENT_ID,
+            audience: googleClientId,
         });
         const payload = ticket.getPayload();
         if (!payload?.email) {

@@ -199,15 +199,14 @@ Client `client/.env`:
 
 ```env
 VITE_API_URL=http://localhost:5000/api
-VITE_GOOGLE_CLIENT_ID=<same client id as the server>
 # VITE_SENTRY_DSN=<optional>
 ```
 
-For Google sign-in, the same OAuth Client ID must be set as `GOOGLE_CLIENT_ID`
-on the server and `VITE_GOOGLE_CLIENT_ID` on the client. In Google Cloud
-Console, add every origin that serves the app (for example
-`http://localhost:5173` and your deployed frontend URL) under **Authorized
-JavaScript origins** for that OAuth client.
+The frontend's Google OAuth Client ID is set in `client/src/main.jsx`; the
+backend's `GOOGLE_CLIENT_ID` must be the same value. In Google Cloud Console,
+add every origin that serves the app (for example `http://localhost:5173` and
+your deployed frontend URL) under **Authorized JavaScript origins** for that
+OAuth client.
 
 ### Run Locally
 
@@ -479,8 +478,9 @@ See [RUNBOOK.md](./docs/RUNBOOK.md#4-backups) for the restore rehearsal.
 
 1. Import the repository at <https://vercel.com/new>.
 2. Set **Root Directory** to `client/`.
-3. Add `VITE_API_URL=https://<render-service>/api`,
-   `VITE_GOOGLE_CLIENT_ID`, and optionally `VITE_SENTRY_DSN`.
+3. Add `VITE_API_URL=https://<render-service>/api` and optionally
+   `VITE_SENTRY_DSN`. The Google OAuth client ID is already configured in
+   `client/src/main.jsx`.
 4. Deploy.
 
 ### Backend — Render
