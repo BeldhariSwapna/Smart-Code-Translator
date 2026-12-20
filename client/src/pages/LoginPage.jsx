@@ -187,7 +187,7 @@ function LoginPage() {
               }
               theme="outline"
               shape="rectangular"
-              size="large"
+              size="medium"
               text="continue_with"
               width="300"
             />
