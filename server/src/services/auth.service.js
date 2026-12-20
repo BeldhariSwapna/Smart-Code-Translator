@@ -72,25 +72,60 @@ export const emailLogin = async (email, password) => {
   return user;
 };
 
+const signInGoogleUser = async (user, googleUser) => {
+  if (user.googleId && user.googleId !== googleUser.googleId) {
+    throw httpError(
+      "This email is already linked to a different Google account. Sign in with your email and password instead.",
+      409
+    );
+  }
+
+  if (user.googleId) {
+    // Existing Google account: keep profile details in sync with Google.
+    user.name = googleUser.name || user.name;
+    user.picture = googleUser.picture || user.picture || "";
+  } else {
+    // Existing email/password account: link Google without overwriting the
+    // name or password the user chose at signup.
+    user.googleId = googleUser.googleId;
+    if (!user.picture && googleUser.picture) {
+      user.picture = googleUser.picture;
+    }
+  }
+
+  user.lastLogin = new Date();
+  await user.save();
+  return user;
+};
+
 export const googleLogin = async (credential) => {
   const googleUser = await verifyGoogleToken(credential);
+  const email = googleUser.email.trim().toLowerCase();
+  const lookup = { $or: [{ googleId: googleUser.googleId }, { email }] };
 
-  const user = await User.findOneAndUpdate(
-    { googleId: googleUser.googleId },
-    {
+  const existing = await User.findOne(lookup);
+  if (existing) {
+    return signInGoogleUser(existing, googleUser);
+  }
+
+  try {
+    return await User.create({
       googleId: googleUser.googleId,
-      email: googleUser.email,
-      name: googleUser.name,
-      picture: googleUser.picture,
+      email,
+      name: googleUser.name || email.split("@")[0],
+      picture: googleUser.picture || "",
       lastLogin: new Date(),
-    },
-    {
-      returnDocument: "after",
-      upsert: true,
+    });
+  }
+  catch (error) {
+    // A concurrent signup/link may have created the account between our
+    // lookup and insert. Reuse that account instead of failing.
+    if (error?.code === 11000) {
+      const raced = await User.findOne(lookup);
+      if (raced) return signInGoogleUser(raced, googleUser);
     }
-  );
-
-  return user;
+    throw error;
+  }
 };
 
 export const getUserProfile = async (userId) => {

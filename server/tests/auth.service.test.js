@@ -1,12 +1,18 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import bcrypt from "bcryptjs";
 
-const userMock = { findOne: vi.fn(), findOneAndUpdate: vi.fn(), findById: vi.fn() };
+const userMock = {
+  findOne: vi.fn(),
+  findOneAndUpdate: vi.fn(),
+  findById: vi.fn(),
+  create: vi.fn(),
+};
 vi.mock("../src/models/User.model.js", () => ({ default: userMock }));
 vi.mock("../src/models/Session.model.js", () => ({ default: {} }));
 vi.mock("../src/config/google.config.js", () => ({ verifyGoogleToken: vi.fn() }));
 
 const authService = await import("../src/services/auth.service.js");
+const { verifyGoogleToken } = await import("../src/config/google.config.js");
 
 const queryReturning = (doc) => ({ select: vi.fn().mockResolvedValue(doc) });
 
@@ -96,6 +102,117 @@ describe("Public user projection", () => {
       name: "Ada",
       picture: "",
     });
+  });
+});
+
+describe("Google login", () => {
+  const googleProfile = (overrides = {}) => ({
+    googleId: "google-1",
+    email: "ada@example.com",
+    name: "Ada Google",
+    picture: "https://example.com/ada.png",
+    ...overrides,
+  });
+
+  it("creates a new account on first Google sign-in", async () => {
+    verifyGoogleToken.mockResolvedValue(
+      googleProfile({ email: "  Ada@Example.com " })
+    );
+    userMock.findOne.mockResolvedValue(null);
+    const created = { _id: "user-new", email: "ada@example.com" };
+    userMock.create.mockResolvedValue(created);
+
+    const result = await authService.googleLogin("valid-credential");
+
+    expect(result).toBe(created);
+    expect(userMock.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        googleId: "google-1",
+        email: "ada@example.com",
+        name: "Ada Google",
+        picture: "https://example.com/ada.png",
+      })
+    );
+  });
+
+  it("links an existing email/password account with the same email", async () => {
+    const existing = {
+      _id: "user-1",
+      email: "ada@example.com",
+      name: "Ada Lovelace",
+      picture: "",
+      googleId: undefined,
+      save: vi.fn().mockResolvedValue(true),
+    };
+    verifyGoogleToken.mockResolvedValue(googleProfile());
+    userMock.findOne.mockResolvedValue(existing);
+
+    const result = await authService.googleLogin("valid-credential");
+
+    expect(result).toBe(existing);
+    expect(userMock.findOne).toHaveBeenCalledWith({
+      $or: [{ googleId: "google-1" }, { email: "ada@example.com" }],
+    });
+    expect(existing.googleId).toBe("google-1");
+    expect(existing.name).toBe("Ada Lovelace");
+    expect(existing.picture).toBe("https://example.com/ada.png");
+    expect(existing.lastLogin).toBeInstanceOf(Date);
+    expect(existing.save).toHaveBeenCalled();
+    expect(userMock.create).not.toHaveBeenCalled();
+  });
+
+  it("updates profile details for a returning Google user", async () => {
+    const existing = {
+      _id: "user-1",
+      email: "ada@example.com",
+      name: "Old Name",
+      picture: "old.png",
+      googleId: "google-1",
+      save: vi.fn().mockResolvedValue(true),
+    };
+    verifyGoogleToken.mockResolvedValue(googleProfile());
+    userMock.findOne.mockResolvedValue(existing);
+
+    await authService.googleLogin("valid-credential");
+
+    expect(existing.name).toBe("Ada Google");
+    expect(existing.picture).toBe("https://example.com/ada.png");
+    expect(existing.save).toHaveBeenCalled();
+  });
+
+  it("rejects an email linked to a different Google account", async () => {
+    const existing = {
+      _id: "user-1",
+      email: "ada@example.com",
+      googleId: "different-google-id",
+      save: vi.fn(),
+    };
+    verifyGoogleToken.mockResolvedValue(googleProfile());
+    userMock.findOne.mockResolvedValue(existing);
+
+    await expect(authService.googleLogin("valid-credential")).rejects.toMatchObject({
+      statusCode: 409,
+    });
+    expect(existing.save).not.toHaveBeenCalled();
+  });
+
+  it("reuses a concurrently created account after a duplicate key race", async () => {
+    const raced = {
+      _id: "user-raced",
+      email: "ada@example.com",
+      googleId: "google-1",
+      name: "Ada",
+      picture: "",
+      save: vi.fn().mockResolvedValue(true),
+    };
+    verifyGoogleToken.mockResolvedValue(googleProfile());
+    userMock.findOne.mockResolvedValueOnce(null).mockResolvedValueOnce(raced);
+    userMock.create.mockRejectedValue(Object.assign(new Error("dup"), { code: 11000 }));
+
+    const result = await authService.googleLogin("valid-credential");
+
+    expect(result).toBe(raced);
+    expect(raced.save).toHaveBeenCalled();
   });
 });
 

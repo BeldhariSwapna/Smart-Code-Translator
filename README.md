@@ -44,7 +44,7 @@ with secure authentication and saved history.
 | **Explain** | Plain-language walkthrough of complex code |
 | **AI Mentor** | Context-aware chatbot that sees the current editor code |
 | **History** | Search, filter by type/language, favourites, pagination |
-| **Auth** | Email/password + Google OAuth, httpOnly cookie sessions |
+| **Auth** | Email/password + Google OAuth (links matching verified email), httpOnly cookie sessions |
 | **Account security** | Refresh rotation, reuse detection, lockout, password reset |
 | **Diff View** | Side-by-side original vs translated code |
 | **Download** | Export translated/optimized code as files |
@@ -203,6 +203,12 @@ VITE_GOOGLE_CLIENT_ID=<same client id as the server>
 # VITE_SENTRY_DSN=<optional>
 ```
 
+For Google sign-in, the same OAuth Client ID must be set as `GOOGLE_CLIENT_ID`
+on the server and `VITE_GOOGLE_CLIENT_ID` on the client. In Google Cloud
+Console, add every origin that serves the app (for example
+`http://localhost:5173` and your deployed frontend URL) under **Authorized
+JavaScript origins** for that OAuth client.
+
 ### Run Locally
 
 Install dependencies in `server/` and `client/` as shown above, then start each
@@ -321,7 +327,7 @@ Errors are JSON with a stable shape:
 | Client | API service module surface (Vitest); lint and production build verified in CI |
 
 ```bash
-cd server && npm test      # 60 tests, 7 files (models and Gemini fetch are mocked; no DB needed)
+cd server && npm test      # 65 tests, 7 files (models and Gemini fetch are mocked; no DB needed)
 cd client && npm test      # Vitest client test
 cd server && npm run lint  # ESLint
 cd client && npm run lint  # ESLint
@@ -344,9 +350,6 @@ packages on every push and pull request.
 
 ## Known Limitations
 
-- **Account linking:** Google sign-in and email/password accounts are separate;
-  an existing email/password account is not automatically linked to a Google
-  sign-in with the same email address.
 - **Password policy:** minimum 8 characters; breached-password checks and
   mandatory email verification are not implemented.
 - **Reset email delivery:** requires `RESEND_API_KEY`; without it, production

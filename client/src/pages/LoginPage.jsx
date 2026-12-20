@@ -50,8 +50,11 @@ function LoginPage() {
       login(result.user);
       toast.success(`Welcome, ${result.user.name}!`);
       navigate("/");
-    } catch {
-      toast.error("Login failed. Please try again.");
+    } catch (err) {
+      toast.error(
+        err.response?.data?.message ||
+          "Google sign-in failed. Please try again."
+      );
     }
   };
 
@@ -177,7 +180,11 @@ function LoginPage() {
           <div className="flex justify-center">
             <GoogleLogin
               onSuccess={handleGoogleSuccess}
-              onError={() => toast.error("Google login failed.")}
+              onError={() =>
+                toast.error(
+                  "Google sign-in failed or was cancelled. Allow popups/cookies for this site and try again."
+                )
+              }
               theme="outline"
               shape="rectangular"
               size="large"
