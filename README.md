@@ -353,6 +353,32 @@ packages on every push and pull request.
 
 ---
 
+## Code0 Usage Experience
+
+This project is developed in VS Code with the **CodeZero (Code0) AI IDE**
+extension — [`frigga.code0`](https://marketplace.visualstudio.com/items?itemName=frigga.code0),
+v2.3.5 — alongside the regular editor and terminal workflow.
+
+### Setup in this project
+
+- Installed `frigga.code0` v2.3.5 in VS Code and opened the Smart Code
+  Translator repository in the Code0 workspace.
+- Code0's local workspace (`~/.code0`) provides the **Code-Zero** lead agent,
+  which can delegate to read-only specialist agents (PR Reviewer, Security
+  Reviewer, Git Helper, Bug Hunter, Test Writer).
+- Code0 views used while working on this repository: **Chat** (codebase-aware
+  assistant), **Graph** (module/repository dependency graph), **Functions**
+  (cross-file call tracing), **Git Tree** (diff, blame, history) and **Tasks**.
+
+### Activities
+
+> The activity log will be filled in from actual Code0 sessions on this
+> repository (goal/task, how Code0 helped, what was verified independently,
+> and the final outcome). No activities are listed here until they have
+> actually been performed.
+
+---
+
 ## Known Limitations
 
 - **Password policy:** minimum 8 characters; breached-password checks and
