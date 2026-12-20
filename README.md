@@ -24,15 +24,21 @@ password reset, automated backups and CI that lints, tests, builds and audits.
 
 ## Problem Statement
 
-Developers and students often work across multiple programming languages and
-need to translate code, understand unfamiliar logic, check time/space
-complexity, optimize performance, and get explanations — usually by switching
-between several disconnected tools. Generic AI chat interfaces also lack
-context about the code currently being edited.
+Imagine a company hires a Python developer to join a team whose codebase is
+written in Java. The developer cannot learn an entire language, its ecosystem,
+and an unfamiliar production codebase overnight — yet they are expected to
+understand, modify, and deliver working code. The traditional approach is to
+juggle language documentation, tutorials, generic AI chat tools, and separate
+complexity/optimization utilities. That workflow is slow, breaks context, and
+makes it difficult to verify whether translated code, complexity estimates, or
+suggestions actually match the code being worked on.
 
-Smart Code Translator solves this in one workspace by combining code
-translation, analysis, optimization, explanation, and a code-aware AI mentor,
-with secure authentication and saved history.
+Students switching languages for coursework, employees moving to a new project,
+and developers maintaining polyglot systems face the same gap. **Smart Code
+Translator** solves it in one workspace by combining code translation,
+time/space complexity analysis, optimization, plain-language explanation, and
+a code-aware AI mentor — with secure authentication and saved history — for
+students, employees, and developers.
 
 ## Features
 
