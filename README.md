@@ -167,14 +167,23 @@ VITE_GOOGLE_CLIENT_ID=<same client id as the server>
 
 ### Run Locally
 
+Install dependencies in `server/` and `client/` as shown above, then start each
+app in its own terminal:
+
 ```bash
-# From the repository root, run both apps
+# Terminal 1 — backend (http://localhost:5000)
+cd server
 npm run dev
 
-# Or separately
-cd server && npm run dev     # http://localhost:5000
-cd client && npm run dev     # http://localhost:5173
+# Terminal 2 — frontend (http://localhost:5173)
+cd client
+npm run dev
 ```
+
+> The root `package.json` also has a `dev` script that runs both apps with
+> `concurrently`; install `concurrently` first if you want to use it
+> (`npm install --no-save concurrently`). Running the two commands above is the
+> zero-extra-dependency option.
 
 ### Tests and Checks
 
