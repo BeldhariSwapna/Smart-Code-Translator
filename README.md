@@ -57,6 +57,62 @@ CI/CD           GitHub Actions
 
 ---
 
+## Live Demo
+
+- **Application:** <https://smart-code-translator.vercel.app>
+- **API health check:** <https://smart-code-translater-api.onrender.com/api/health>
+
+> The backend runs on a free Render instance, so the first request after a
+> period of inactivity can take 30–60 seconds while it spins up.
+
+---
+
+## Architecture
+
+```mermaid
+flowchart LR
+  U[Browser] -->|HTTPS| FE[React SPA<br/>Vercel]
+  FE -->|JSON + httpOnly cookies| BE[Express API<br/>Render]
+  BE --> MW[Middleware<br/>Helmet · CORS · Origin/CSRF · rate limits · Zod validation · auth]
+  MW --> C[Controllers]
+  C --> S[Services<br/>AI operations · auth/session · history · email]
+  S --> DB[(MongoDB Atlas<br/>users · sessions · histories)]
+  S --> AI[Google Gemini API<br/>timeout · retry · fallback · circuit breaker]
+  S --> MAIL[Resend<br/>password-reset emails]
+  BE --> OBS[Winston logs · Sentry · /api/health · /api/metrics]
+```
+
+### Request flow
+
+1. The React client calls the Express API with `withCredentials: true`; the
+   access token is stored in an httpOnly cookie (API clients can use
+   `Authorization: Bearer`).
+2. Express middleware adds a request ID, access logging and metrics, applies
+   Helmet/CORS, checks the `Origin` on state-changing requests, enforces rate
+   limits, and validates the body/query/params with Zod.
+3. Protected routes verify the access JWT, check that its database session is
+   still active, and load the user.
+4. Controllers call services: AI services build prompts and call Gemini through
+   the resilient client (timeouts, retries, fallback models, circuit breaker);
+   auth/session services manage hashed refresh tokens and revocation; history
+   services persist results in MongoDB.
+5. Responses are JSON; errors pass through the central error handler, which logs
+   with the request ID, reports 5xx errors to Sentry when configured, and hides
+   internal details in production.
+
+### Layers
+
+| Layer | Responsibility | Examples |
+|---|---|---|
+| Routes | Endpoint wiring, limiter and validation chains | `server/src/routes/` |
+| Controllers | HTTP request/response handling | `server/src/controllers/` |
+| Services | Business logic and third-party calls | `server/src/services/` |
+| Models | Mongoose schemas and indexes | `server/src/models/` |
+| Middleware | Auth, CSRF, validation, rate limits, logging, errors | `server/src/middleware/` |
+| Client services | Typed API calls and refresh-on-401 interceptor | `client/src/services/` |
+
+---
+
 ## Getting Started
 
 ### Prerequisites
@@ -198,6 +254,72 @@ Errors are JSON with a stable shape:
   "requestId": "…"
 }
 ```
+
+---
+
+## Testing
+
+### Automated tests
+
+| Area | What is covered |
+|---|---|
+| Observability & rate limiting | Request IDs, access logs, metrics counters, draft-7 headers, 429 body, per-user keys, error handler, health/metrics protection, full app wiring |
+| Auth & tokens | Access-token signing/verification, cookie flags (`HttpOnly`, path, clearing), middleware rejection of missing/revoked/legacy tokens, token-version checks |
+| Session security | Refresh-token rotation, expiry, reuse detection that revokes all sessions, revocation, session activity checks |
+| Auth service | Account lockout after repeated failures, identical error for unknown email vs wrong password, public user projection, hashed single-use reset tokens |
+| CSRF | Allowed origin accepted, unknown origins rejected on state-changing methods, safe methods unaffected |
+| Validation | Field-level errors, email normalization, invalid languages, oversized payloads, chat message shape, pagination bounds, malformed ObjectIds |
+| Gemini resilience | Retry on 429, no retry on 400, fallback models on 5xx/timeout, prompt-size guard, all-models-down 503, circuit breaker |
+| Metrics | Counter aggregation, per-operation AI stats, Prometheus exposition format |
+| Client | API service module surface (Vitest); lint and production build verified in CI |
+
+```bash
+cd server && npm test      # 60 tests, 7 files (models and Gemini fetch are mocked; no DB needed)
+cd client && npm test      # Vitest client test
+cd server && npm run lint  # ESLint
+cd client && npm run lint  # ESLint
+cd client && npm run build # production build
+```
+
+CI runs all of the above plus `npm audit --omit=dev --audit-level=high` for both
+packages on every push and pull request.
+
+### Manual smoke test
+
+1. Register and log in; confirm cookies are `HttpOnly` and history loads.
+2. Run Translate, Analyze, Optimize and Explain, then check History saved them.
+3. Open the AI Mentor chat and ask a follow-up question.
+4. Log out and confirm authenticated routes return `401`.
+5. Request a password reset (requires `RESEND_API_KEY`), set a new password, and
+   confirm old sessions are invalidated.
+
+---
+
+## Known Limitations
+
+- **Account linking:** Google sign-in and email/password accounts are separate;
+  an existing email/password account is not automatically linked to a Google
+  sign-in with the same email address.
+- **Password policy:** minimum 8 characters; breached-password checks and
+  mandatory email verification are not implemented.
+- **Reset email delivery:** requires `RESEND_API_KEY`; without it, production
+  does not deliver reset emails (links are logged only in development).
+- **In-memory limits and metrics:** rate-limit counters and `/api/metrics` are
+  per process unless `RATE_LIMIT_STORE=redis` and `REDIS_URL` are configured.
+- **AI availability:** depends on Gemini quotas and network health; when every
+  configured model fails the API returns `503` and the user retries. Responses
+  are not streamed.
+- **Input size:** code is capped at 100,000 characters per request (JSON body
+  limit 1 MB).
+- **Account deletion:** users can delete individual or all history entries, but
+  there is no self-service account deletion endpoint.
+- **Infrastructure:** single MongoDB Atlas cluster and a single Render web
+  service; no multi-region failover. Free Render instances spin down after
+  inactivity.
+- **Backups:** application backups are artifacts retained for 30 days; they
+  complement, not replace, Atlas point-in-time backups.
+- **Client tests:** automated coverage is concentrated on the backend; the
+  client suite only checks service wiring while lint/build are enforced in CI.
 
 ---
 
